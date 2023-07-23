@@ -11,6 +11,7 @@
   import { createDir, removeDir } from '@tauri-apps/api/fs';
   import InputCheckbox from '../components/inputs/InputCheckbox.svelte';
   import { getClearFolder } from '../util/dataset';
+
   export let dataset = undefined;
 
   let exportStatus = 'Export';
@@ -81,8 +82,8 @@
 
             // first, ensure that all images have proper paths
             // this throws if any image fails, resulting in no export or deletion attempts
-            filtered.forEach((e) => {
-              getImageExportPath(dataset, e);
+            filtered.forEach((img) => {
+              getImageExportPath(dataset, img, filtered);
             });
 
             if (dataset.exportClear) {
@@ -91,8 +92,7 @@
                 // remove the folder and all its contents
                 await removeDir(clearPath, { recursive: true });
               } catch (e) {
-                // this fails if the folder does not yet exist. we ignore that erro
-                console.log('nope', e);
+                // this fails if the folder does not yet exist. we ignore that error
               }
             }
 
@@ -102,14 +102,14 @@
             await Promise.all(
               filtered.map(async (img, i) => {
                 // create folders - avoid double work if already made
-                const exportPath = getImageExportPath(dataset, img);
+                const exportPath = getImageExportPath(dataset, img, filtered);
                 if (!createdFolders.has(exportPath)) {
                   createdFolders.add(exportPath);
                   return createDir(exportPath, { recursive: true });
                 }
               })
             );
-
+ 
             // array of tasks
             exportStatus = `Exporting: 0/${max}`;
             let tasks = filtered.map(async (img, i) => {
@@ -117,9 +117,10 @@
               const cropheight = dataset.exportCrop ? dataset.exportCropHeight : 0;
               const width = dataset.exportResize ? dataset.exportWidth : 0;
               const height = dataset.exportResize ? dataset.exportHeight : 0;
+
               return invoke('export_image', {
                 imgPath: img.path,
-                exportPath: getImageExportPath(dataset, img) + i + '.png',
+                exportPath: getImageExportPath(dataset, img, filtered) + i + '.png',
                 description: getImageDescription(dataset, img),
                 width,
                 height,

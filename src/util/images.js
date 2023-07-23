@@ -7,8 +7,8 @@ const filetypes = ['jpg', 'jpeg', 'png']
 const isFileTypeAllowed = (name) => filetypes.indexOf(name.split('.').pop().toLowerCase()) >= 0
 
 const addOrReturn = (path, dataset) => {
-  const index =   dataset.images.findIndex(i => i.path === path)
-  if(index < 0) {
+  const index = dataset.images.findIndex(i => i.path === path)
+  if (index < 0) {
     const img = {
       path
     }
@@ -21,10 +21,10 @@ const addOrReturn = (path, dataset) => {
 }
 
 const flatten = (flattened, files) => {
-  for(let i = 0; i < files.length; i++) {
+  for (let i = 0; i < files.length; i++) {
     const file = files[i]
     flattened.push(file)
-    if(file.children) flatten(flattened, file.children)
+    if (file.children) flatten(flattened, file.children)
   }
   return flattened
 }
@@ -36,17 +36,17 @@ export const rescanImageFolders = async (dataset) => {
 
   // scan all folders for images
   const folders = dataset.inputFolders
-  for(let i = 0; i < folders.length; i++) {
+  for (let i = 0; i < folders.length; i++) {
     const folder = folders[i]
     const files = await readDir(folder, { recursive: true })
     // each returned file can have a children array which contains more files
     // flatten files array
     const flattened = flatten([], files)
-    for(let j = 0; j < flattened.length; j++) {
+    for (let j = 0; j < flattened.length; j++) {
       const file = flattened[j]
 
       // ensure only files with allowed filetypes are added
-      if(!isFileTypeAllowed(file.name)) continue
+      if (!isFileTypeAllowed(file.name)) continue
       const img = addOrReturn(file.path, dataset)
       // add to seen
       seen.add(img)
@@ -59,8 +59,8 @@ export const rescanImageFolders = async (dataset) => {
   // conform all image shapes
   dataset.images.forEach(i => {
     i.tags = i.tags || []
-    if(i.custom === undefined) i.custom = ''
-    if(i.export === undefined) i.export = true
+    if (i.custom === undefined) i.custom = ''
+    if (i.export === undefined) i.export = true
 
     // sanitize tags, ensure they are all unique, integers and found in dataset.tags
     i.tags = i.tags.map(t => parseInt(t)).filter(t => !isNaN(t) && tagFun.resolveTagId(dataset, t))
@@ -69,23 +69,20 @@ export const rescanImageFolders = async (dataset) => {
 }
 
 export const getImageDescription = (dataset, image) => {
+
   // take dataset.description, which is constructed like "some description {tag1} more description {tag2}"
   // use regex replace to look up every tag group in the string, defined by curly braces
   let result = dataset.descriptionString.replace(/{([^}]+)}/g, (match, name) => {
-
-    name = name.toLowerCase()
-
     // exception for custom tag
-    if(name === 'custom') return image.custom
+    if (name.toLowerCase() === 'custom') return image.custom
+    try {
+      const { tags, tagGroup } = resolveTagsFromGroupString(name, dataset, image)
+      // if there are multiple tags, return them with spaces
+      return tagGroup.prefix + tags.map(t => tagFun.resolveTagId(dataset, t).name).join(tagGroup.join) + tagGroup.suffix
+    } catch {
+      return ''
+    }
 
-    const tagGroup = dataset.tagGroups.find(g => g.name.toLowerCase() === name)
-    if (!tagGroup) return 'ERROR'
-    // figure out which tags from this group the image has in its .tags array
-    const tags = image.tags.filter(t => tagGroup.tags.indexOf(t) >= 0)
-    // if there are no tags, return an empty string
-    if (tags.length === 0) return ''
-    // if there are multiple tags, return them with spaces
-    return tagGroup.prefix + tags.map(t => tagFun.resolveTagId(dataset, t).name).join(tagGroup.join) + tagGroup.suffix
   })
 
   // remove any double spaces
@@ -103,26 +100,49 @@ export const getImageDescription = (dataset, image) => {
   return result
 }
 
-export const getImageExportPath = (dataset, image) => {
+const resolveTagsFromGroupString = (str, dataset, image) => {
+  const name = str.toLowerCase()
+  const tagGroup = dataset.tagGroups.find(g => g.name.toLowerCase() === name)
+  if (!tagGroup) throw new Error(`Tag group "${name}" not found`)
+
+  // figure out which tags from this group the image has in its .tags array
+  const tags = image.tags.filter(t => tagGroup.tags.indexOf(t) >= 0)
+  // if there are no tags, throw
+  if (tags.length === 0) throw new Error(`Image "${image.path}" does not have a tag from group "${tagGroup.name}"`)
+  return { tags, tagGroup }
+}
+
+export const getImageExportPath = (dataset, image, filtered) => {
   // similarly to getImageDescription, but ignores suffixes and prefixes
   // throws when an image does not have a tag from a tag group required in the path
-  let result = dataset.exportPath.replace(/{([^}]+)}/g, (match, name) => {
-    name = name.toLowerCase()
-    const tagGroup = dataset.tagGroups.find(g => g.name.toLowerCase() === name)
-    if (!tagGroup) throw new Error(`Tag group "${name}" not found`)
-    // figure out which tags from this group the image has in its .tags array
-    const tags = image.tags.filter(t => tagGroup.tags.indexOf(t) >= 0)
-    // if there are no tags, throw
-    if (tags.length === 0) throw new Error(`Image "${image.path}" does not have a tag from group "${tagGroup.name}"`)
-    // return tags, sorted by id for consistency, joined with underscores
-    return tags.sort((a, b) => a - b).map(t => tagFun.resolveTagId(dataset, t).name).join('_')
+  let result = dataset.exportPath.replace(/{([^}]+)}/g, (match, str) => {
+
+    // check if it is a number string (N.../...)
+    const num = str.match(/(\d+)\/(.*)/)
+    if (num) {
+      // if so, return the integer
+      const [, n, name] = num
+      const { tags } = resolveTagsFromGroupString(name, dataset, image)
+      // count how many images in the dataset have the tags that we also have in this group
+      const number = filtered.filter(img => img.tags.some(t => tags.indexOf(t) >= 0)).length
+      return Math.ceil(parseInt(n) / number)
+    } else {
+      const { tags } = resolveTagsFromGroupString(str, dataset, image)
+      // throw error if no tag was found
+      if (tags.length === 0) throw new Error(`Image "${image.path}" needs one tag from group "${str}" which is required for export path`)
+      // return tags. throw an error if multiple tags are found
+      if (tags.length > 1) throw new Error(
+        `Image "${image.path}" has multiple tags from group "${str}". Must have exactly one for export path`)
+      return tagFun.resolveTagId(dataset, tags[0]).name
+    }
+
   })
 
   // normalize path
-  result.replace('/', '\\');
+  result.replace('/', '\\')
 
   // if it doesnt end with a trailing slash, add one
-  if(!result.endsWith('\\')) result += '\\'
+  if (!result.endsWith('\\')) result += '\\'
 
   return result
 }
