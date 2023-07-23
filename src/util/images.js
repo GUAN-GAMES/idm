@@ -91,5 +91,38 @@ export const getImageDescription = (dataset, image) => {
   // remove any double spaces
   result = result.replace(/\s\s+/g, ' ')
 
+  // remove any spaces in front of commas
+  result = result.replace(/\s,/g, ',')
+
+  // turn any repeated commas into a single comma
+  result = result.replace(/,+/g, ',')
+
+  // ensure that any comma is followed by a space
+  result = result.replace(/,/g, ', ')
+
+  return result
+}
+
+export const getImageExportPath = (dataset, image) => {
+  // similarly to getImageDescription, but ignores suffixes and prefixes
+  // throws when an image does not have a tag from a tag group required in the path
+  let result = dataset.exportPath.replace(/{([^}]+)}/g, (match, name) => {
+    name = name.toLowerCase()
+    const tagGroup = dataset.tagGroups.find(g => g.name.toLowerCase() === name)
+    if (!tagGroup) throw new Error(`Tag group "${name}" not found`)
+    // figure out which tags from this group the image has in its .tags array
+    const tags = image.tags.filter(t => tagGroup.tags.indexOf(t) >= 0)
+    // if there are no tags, throw
+    if (tags.length === 0) throw new Error(`Image "${image.path}" does not have a tag from group "${tagGroup.name}"`)
+    // return tags, sorted by id for consistency, joined with underscores
+    return tags.sort((a, b) => a - b).map(t => tagFun.resolveTagId(dataset, t).name).join('_')
+  })
+
+  // normalize path
+  result.replace('/', '\\');
+
+  // if it doesnt end with a trailing slash, add one
+  if(!result.endsWith('\\')) result += '\\'
+
   return result
 }

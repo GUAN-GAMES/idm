@@ -71,6 +71,11 @@
       if (index < visibleImages.length - 1) {
         activeImages[0] = visibleImages[index + 1];
       }
+    } 
+    // if ctrl a is pressed
+    else if (e.key === 'a' && e.ctrlKey) {
+      e.preventDefault();
+      activeImages = visibleImages;
     }
   };
 
@@ -107,7 +112,7 @@
         <div
           style="background-image: url({convertFileSrc(img.path)});"
           class="imgdiv cursor-pointer rounded-md drop-shadow-md border border-zinc-900 bg-zinc-900 {!img.export
-            ? 'opacity-30 grayscale brightness-50'
+            ? 'opacity-50 brightness-50'
             : ''} {activeImages.indexOf(img) >= 0 ? 'outline outline-zinc-300' : 'hover:border-zinc-500'}"
               on:click={(e) => {
                 // if pressed shift, add to active images

@@ -95,3 +95,14 @@ const addToRecentDatasets = (r) => {
     })
 }
 
+export const getClearFolder = (dataset) => {
+  // find the path before the folder with the first interpolation sign ({)
+  // example: D:\images\X_{group}\ -> D:\test\
+  // this is the path to the folder that will be cleared if user desires
+  const filePath = dataset.exportPath
+  // normalize
+  filePath.replace('/', '\\')
+  const parts = filePath.split('\\')
+  const index = parts.findIndex((part) => part.includes('{'))
+  return parts.slice(0, index).join('\\') + '\\'
+}
