@@ -4,7 +4,7 @@
 - New: Export path with automatic group counts, such as `D:/images/{100/type}_{type}` becoming `D:/images/23_sword` based on group tag counts
 
 # 0.0.2
-- Fixed a bug resulting in failed image cropping when image was smaller than crop area
+- Bugfix: resulting in failed image cropping when image was smaller than crop area
 
 # 0.0.1
 - Initial release

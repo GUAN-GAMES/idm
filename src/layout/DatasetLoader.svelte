@@ -31,6 +31,13 @@
           click={async () => {
             ({ dataset: activeDataset, path: datasetPath } = await dataset.create());
           }} />
+        <Button
+        text={'Remove Dataset'}
+        col={'zinc'}
+        css={'mt-2'}
+        click={async () => {
+          recentDatasets.update(d => d.filter((d) => d !== datasetPath));
+        }} />
       </InputWrap>
     </InputMultiBlock>
   </div>
