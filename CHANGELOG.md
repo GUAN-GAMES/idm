@@ -1,3 +1,6 @@
+# 0.0.4
+- New: Description sampling page allowing you to sample descriptions from images in your dataset, or generate new ones randomly
+
 # 0.0.3
 - New: CTRL + A in image grid view allows selection of all images
 - New: Export path with tag groups, such as `D:/images/{type}` becoming `D:/images/sword`
