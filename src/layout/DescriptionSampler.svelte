@@ -9,12 +9,13 @@
   export let dataset = undefined;
 
   let amount = 10;
-  let disabled = false;
+  let includeDisabled = false
+  let removeCommas = true
 
   let results = [];
   const sample = () => {
     // copy dataset.images
-    let remaining = dataset.images.filter((img) => img.export || disabled);
+    let remaining = dataset.images.filter((img) => img.export || includeDisabled);
 
     results.length = 0;
     for (let i = 0; i < amount; ++i) {
@@ -23,8 +24,9 @@
       // get a random image
       const img = remaining[Math.floor(Math.random() * remaining.length)];
       // make description
-      console.log(img)
-      const description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
+      let description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
+      if(removeCommas)
+        description = description.replaceAll(",", "");
       results.push(description);
       // remove it from the list, indexof
       remaining.splice(remaining.indexOf(img), 1);
@@ -35,39 +37,20 @@
   sample();
 
   const generate = () => {
-    // iterate the dataset and, for every group, get the tag counts
-    let allTagsGrouped = new Map()
-    let totalCount = 0;
-    for(let i = 0; i < dataset.images.length; ++i) {
-      const img = dataset.images[i];
-      if (!img.export && !disabled) continue;
-      
-      for(let j = 0; j < img.tags.length; ++j) {
-        const tag = img.tags[j];
-        // find out which group this key is part of
-        const group = dataset.tagGroups.find((g) => g.tags.includes(tag));
-        // ensure allTagsGrouped has this group
-        if (!allTagsGrouped.has(group)) allTagsGrouped.set(group, []);
-        // add tag to group count
-        const groupCount = allTagsGrouped.get(group);
-        groupCount.push(tag)
-        totalCount++
-      }
-    }
-
-    // make fake descriptions by sampling from tag count
+    // make fake descriptions by sampling tags from groups
     results.length = 0;
     for (let i = 0; i < amount; ++i) {
       // select a random tag from every group
       const tags = [];
-      for (const [group, groupCount] of allTagsGrouped.entries()) {
-        const tag = groupCount[Math.floor(Math.random() * groupCount.length)];
+      for (const group of dataset.tagGroups) {
+        const tag = group.tags[Math.floor(Math.random() * group.tags.length)];
         tags.push(tag);
       }
       // make fake image to pass into function
       const img = { tags, path: "", custom: ""};
-      console.log(img)
-      const description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
+      let description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
+      if(removeCommas)
+        description = description.replaceAll(",", "");
       results.push(description);
     }
   };
@@ -77,7 +60,8 @@
   <InputMultiBlock>
     <p class="text-sm font-medium text-zinc-400">Sample Descriptions</p>
 
-    <InputCheckbox label={'Include images not selected for export'} bind:value={disabled} />
+    <InputCheckbox label={'Include images not selected for export'} bind:value={includeDisabled} />
+    <InputCheckbox label={'Remove commas'} bind:value={removeCommas} />
 
     <div class="grid grid-cols-3 gap-2">
       <InputNumber label={'Amount'} bind:value={amount} />
