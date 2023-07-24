@@ -21,6 +21,7 @@
 
 <div class="overflow-y-auto">
   <InputMultiBlock>
+    <p class="text-sm font-medium text-zinc-400">Export Images</p>
     <!-- crop if desired -->
     <div>
       <InputCheckbox label="Center crop" bind:value={dataset.exportCrop} />

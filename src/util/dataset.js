@@ -23,6 +23,8 @@ export const conform = (input) => {
     exportClear            : false,
     exportFlattenAlpha     : false,
     exportReplaceAlphaColor: [0, 0, 0],
+    samplePrefix           : '',
+    sampleSuffix           : '',
     ...(input !== undefined ? input : {})
   }
 

@@ -11,7 +11,8 @@
   import TagEditor from './TagEditor.svelte';
   import { onMount, onDestroy } from 'svelte';
   import * as datasetFun from '../util/dataset.js';
-  import { setUnsavedIndicator, setFilename } from '../util/window'
+  import { setUnsavedIndicator, setFilename } from '../util/window';
+  import DescriptionSampler from './DescriptionSampler.svelte';
   export let datasetPath;
   export let activeDataset;
   let activeImages = [];
@@ -20,11 +21,11 @@
 
   $: {
     hasChanges = hasChanges || serializedDataset !== JSON.stringify(activeDataset);
-    setUnsavedIndicator(hasChanges)
+    setUnsavedIndicator(hasChanges);
   }
 
   $: {
-    setFilename(activeDataset.name)
+    setFilename(activeDataset.name);
   }
 
   const keyDown = (e) => {
@@ -47,14 +48,14 @@
 </script>
 
 <div class="grid h-screen" style="grid-template-rows: auto 1fr;">
-  <TabBar bind:active={$activeTab} tabs={['Dataset', 'Images', 'Export']}>
+  <TabBar bind:active={$activeTab} tabs={['Dataset', 'Images', 'Sample', 'Export']}>
     {#if hasChanges}
       <span class="text-sm text-zinc-400 animate-pulse">Unsaved changes! (Ctrl + S)</span>
     {/if}
   </TabBar>
 
   {#if $activeTab === 'Dataset'}
-    <DataCol css="overflow-y-auto  max-w-lg">
+    <DataCol css="overflow-y-auto w-full max-w-screen-sm mx-auto">
       <InputSourceEditor bind:dataset={activeDataset} path={datasetPath} />
     </DataCol>
   {:else if $activeTab === 'Images'}
@@ -78,8 +79,14 @@
         </InputMultiBlock>
       </DataCol>
     </div>
+  {:else if $activeTab === 'Sample'}
+    <DataCol css="overflow-y-auto w-full max-w-screen-sm mx-auto">
+      <InputMultiBlock>
+        <DescriptionSampler bind:dataset={activeDataset}/>
+      </InputMultiBlock>
+    </DataCol>
   {:else if $activeTab === 'Export'}
-    <DataCol css="overflow-y-auto  max-w-lg">
+    <DataCol css="overflow-y-auto w-full max-w-screen-sm mx-auto">
       <InputMultiBlock>
         <ExportEditor bind:dataset={activeDataset} />
       </InputMultiBlock>

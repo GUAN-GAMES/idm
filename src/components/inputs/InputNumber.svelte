@@ -10,6 +10,7 @@
   <input
     id="wrapped"
     bind:value
+    on:change
     {min}
     {max}
     type="number"
