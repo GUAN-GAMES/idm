@@ -3,7 +3,7 @@ import { writeTextFile, readTextFile } from '@tauri-apps/api/fs'
 import { recentDatasets } from '../util/settings.js'
 import { rescanImageFolders } from './images.js'
 
-export const conform = (input) => {
+export const conform = async (input) => {
 
   // function creates default dataset info and merges it with input if provided
   const result = {
@@ -42,7 +42,7 @@ export const conform = (input) => {
   rep[1] = Math.max(0, Math.min(255, parseInt(rep[1])))
   rep[2] = Math.max(0, Math.min(255, parseInt(rep[2])))
 
-  rescanImageFolders(result)
+  await rescanImageFolders(result)
 
   return result
 }
@@ -59,7 +59,7 @@ export const load = async (path) => {
   if (path) {
     const data = await readTextFile(path)
     addToRecentDatasets(path)
-    return { path, dataset: conform(JSON.parse(data)) }
+    return { path, dataset: await conform(JSON.parse(data)) }
   } else {
     return {}
   }
@@ -74,7 +74,7 @@ export const create = async (path) => {
   })
   if (path) {
     addToRecentDatasets(path)
-    return { path, dataset: conform() }
+    return { path, dataset: await conform() }
   } else {
     return {}
   }
@@ -101,9 +101,9 @@ export const getClearFolder = (dataset) => {
   // find the path before the folder with the first interpolation sign ({)
   // example: D:\images\X_{group}\ -> D:\test\
   // this is the path to the folder that will be cleared if user desires
-  const filePath = dataset.exportPath
+  let filePath = dataset.exportPath
   // normalize
-  filePath.replace('/', '\\')
+  filePath = filePath.replace('/', '\\')
   const parts = filePath.split('\\')
   const index = parts.findIndex((part) => part.includes('{'))
   return parts.slice(0, index).join('\\') + '\\'

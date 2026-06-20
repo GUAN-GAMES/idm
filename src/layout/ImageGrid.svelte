@@ -1,52 +1,64 @@
 <script>
-  import { convertFileSrc } from '@tauri-apps/api/tauri';
+  import { getImageUrl } from '../util/tauri.js';
   import { gridImgWidth, imgDisplayStyle, gridImgFilter } from '../util/settings.js';
   import { onMount, onDestroy } from 'svelte';
+  import { tick } from 'svelte';
   import IconButton from '../components/IconButton.svelte';
   import InputText from '../components/inputs/InputText.svelte';
   import * as tagFun from '../util/tags.js';
-  export let images;
-  export let dataset;
-  export let activeImages;
 
-  // image grid style
-  $: gridStyle = `grid-template-columns: repeat(auto-fill, minmax(${$gridImgWidth}px, 1fr)); grid-auto-rows: ${$gridImgWidth}px; user-select: none;`;
+  let {
+    images,
+    dataset = $bindable(),
+    activeImages = $bindable()
+  } = $props();
 
-  // filter result
-  $: visibleImages = getGridImages(images, $gridImgFilter);
+  // Object to store image URLs (more reactive than Map)
+  let imageUrls = $state({});
+
+  const loadImageUrl = async (path) => {
+    if (!imageUrls[path]) {
+      try {
+        const url = await getImageUrl(path);
+        imageUrls[path] = url;
+        console.log(`[ImageGrid] Loaded image: ${path}`);
+      } catch (e) {
+        console.error(`[ImageGrid] Failed to load ${path}:`, e);
+      }
+    }
+  };
+
+  const loadAllVisibleImages = async (imgList) => {
+    console.log(`[ImageGrid] Loading ${imgList.length} images...`);
+    const promises = imgList.map(img => loadImageUrl(img.path));
+    await Promise.all(promises);
+    console.log(`[ImageGrid] Finished loading images, cache size: ${Object.keys(imageUrls).length}`);
+  };
+
   const getGridImages = (i, f) => {
-    // take the filter string and split it by spaced and commans
     const filter = f.split(/[\s,]+/);
-    // iterate the filter objects in the array
     filter.forEach((fil) => {
-      // Filter for path, tags ("tag", !"tag"), or tag counts ({group}>2, {any}<1)
       if (fil.match(/^".*"$/)) {
-        // "tag" - must have tag
         const tag = tagFun.resolveTagName(dataset, fil.replace(/"/g, ''));
         if (tag) i = i.filter((img) => img.tags.indexOf(tag.id) >= 0);
       } else if (fil.match(/^!"[^"]*"$/)) {
-        // !"tag" - must not have tag
         const tag = tagFun.resolveTagName(dataset, fil.replace(/^!"(.*)"$/, '$1'));
         if (tag) i = i.filter((img) => img.tags.indexOf(tag.id) < 0);
       } else if (fil.match(/{.*}>[0-9]+/)) {
-        // {group}>2 - must have more than 2 tags
         const [group, count] = fil.replace(/[{}]/g, '').split('>');
         const tags = dataset.tagGroups.find((g) => g.name == group)?.tags;
         if (tags) i = i.filter((img) => img.tags.filter((tag) => tags.indexOf(tag) >= 0).length > count);
         else if (group == 'any') i = i.filter((img) => img.tags.length > count);
       } else if (fil.match(/{.*}<[0-9]+/)) {
-        // {any}<1 - must have less than 1 tag
         const [group, count] = fil.replace(/[{}]/g, '').split('<');
         const tags = dataset.tagGroups.find((g) => g.name == group)?.tags;
         if (tags) i = i.filter((img) => img.tags.filter((tag) => tags.indexOf(tag) >= 0).length < count);
         else if (group == 'any') i = i.filter((img) => img.tags.length < count);
       } else {
-        // path - path must include
         i = i.filter((img) => img.path.includes(fil));
       }
     });
 
-    // sort
     i = i.sort((a, b) => {
       if (!a.export) return 1;
       if (!b.export) return -1;
@@ -56,30 +68,46 @@
     return i;
   };
 
+  let gridStyle = $derived(`grid-template-columns: repeat(auto-fill, minmax(${$gridImgWidth}px, 1fr)); grid-auto-rows: ${$gridImgWidth}px; user-select: none;`);
+  let visibleImages = $derived(getGridImages(images, $gridImgFilter));
+  
+  // Create a derived key that changes when visible images change
+  let visibleImagesKey = $derived(visibleImages.map(img => img.path).join(','));
+
+  // Load images when visible images list changes
+  $effect(() => {
+    // Access the derived key to create a dependency
+    visibleImagesKey;
+    
+    (async () => {
+      await tick();
+      loadAllVisibleImages(visibleImages);
+    })();
+  });
+
   const keyDown = (e) => {
     if (activeImages.length > 1) return;
-    // arrow key up and down to navigate to next, previous image
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       const index = visibleImages.findIndex((img) => img === activeImages[0]);
       if (index > 0) {
-        activeImages[0] = visibleImages[index - 1];
+        activeImages = [visibleImages[index - 1]];
       }
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       const index = visibleImages.findIndex((img) => img === activeImages[0]);
       if (index < visibleImages.length - 1) {
-        activeImages[0] = visibleImages[index + 1];
+        activeImages = [visibleImages[index + 1]];
       }
-    } 
-    // if ctrl a is pressed
-    else if (e.key === 'a' && e.ctrlKey) {
+    } else if (e.key === 'a' && e.ctrlKey) {
       e.preventDefault();
       activeImages = visibleImages;
     }
   };
 
   onMount(() => {
+    console.log('[ImageGrid] Component mounted, loading initial images');
+    loadAllVisibleImages(visibleImages);
     window.addEventListener('keydown', keyDown);
   });
 
@@ -93,13 +121,13 @@
     <IconButton
       id="table_rows"
       active={$imgDisplayStyle === 'table'}
-      on:click={(e) => {
+      onclick={() => {
         $imgDisplayStyle = 'table';
       }} />
     <IconButton
       id="grid_on"
       active={$imgDisplayStyle === 'grid'}
-      on:click={(e) => {
+      onclick={() => {
         $imgDisplayStyle = 'grid';
       }} />
     <InputText bind:value={$gridImgFilter} placeholder={`Filter for path, tags ("tag", !"tag"), or tag counts ({group}>2, {any}<1)`} />
@@ -108,14 +136,14 @@
   {#if $imgDisplayStyle === 'grid'}
     <div class="grid gap-2 grow pt-1 pr-1 overflow-auto" style={gridStyle}>
       {#each visibleImages as img (img.path)}
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
-          style="background-image: url({convertFileSrc(img.path)});"
+          style="background-image: url({imageUrls[img.path]});"
           class="imgdiv cursor-pointer rounded-md drop-shadow-md border border-zinc-900 bg-zinc-900 {!img.export
             ? 'opacity-50 brightness-50'
             : ''} {activeImages.indexOf(img) >= 0 ? 'outline outline-zinc-300' : 'hover:border-zinc-500'}"
-              on:click={(e) => {
-                // if pressed shift, add to active images
+              onclick={(e) => {
                 if (e.shiftKey) {
                   if (activeImages.indexOf(img) < 0) {
                     activeImages = [...activeImages, img];

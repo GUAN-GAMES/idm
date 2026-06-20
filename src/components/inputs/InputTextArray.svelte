@@ -1,21 +1,24 @@
 <script>
   import IconButton from '../IconButton.svelte';
   import InputWrap from './InputWrap.svelte';
-  export let array;
-  export let label = undefined;
-  export let placeholder = undefined;
-  export let elementBindKey = undefined;
-  export let buttons = [];
-  export let createFun = undefined;
-  export let deleteFun;
 
-  let btnWithDel = [
+  let {
+    array,
+    label = undefined,
+    placeholder = undefined,
+    elementBindKey = undefined,
+    buttons = [],
+    createFun = undefined,
+    deleteFun
+  } = $props();
+
+  let btnWithDel = $derived([
     ...buttons,
     {
       id: 'delete',
       fun: deleteFun,
     },
-  ];
+  ]);
 </script>
 
 <InputWrap {label}>
@@ -31,7 +34,7 @@
       {#each btnWithDel as btn}
         <IconButton
           id={btn.id}
-          on:click={(e) => {
+          onclick={() => {
             btn.fun(element, i);
           }} />
       {/each}
@@ -39,6 +42,6 @@
   {/each}
 
   <div class="text-center mt-2">
-    <IconButton id="add" css="text-xs font-medium" text="Create Tag" on:click={createFun} />
+    <IconButton id="add" css="text-xs font-medium" text="Create Tag" onclick={createFun} />
   </div>
 </InputWrap>

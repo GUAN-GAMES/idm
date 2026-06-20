@@ -1,9 +1,13 @@
 <script>
   import InputWrap from './InputWrap.svelte';
-  export let label;
-  export let array;
-  export let value;
-  export let empty;
+
+  let {
+    label,
+    array,
+    value = $bindable(),
+    empty,
+    children
+  } = $props();
 </script>
 
 <InputWrap {label}>
@@ -18,5 +22,5 @@
       <option class="opacity-75" value={undefined} disabled>{empty}</option>
     {/each}
   </select>
-  <slot />
+  {@render children?.()}
 </InputWrap>

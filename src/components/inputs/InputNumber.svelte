@@ -1,16 +1,20 @@
 <script>
   import InputWrap from './InputWrap.svelte';
-  export let label;
-  export let value;
-  export let min = 0;
-  export let max = Infinity;
+
+  let {
+    label,
+    value = $bindable(),
+    min = 0,
+    max = Infinity,
+    onchange
+  } = $props();
 </script>
 
 <InputWrap {label}>
   <input
     id="wrapped"
     bind:value
-    on:change
+    onchange={onchange}
     {min}
     {max}
     type="number"

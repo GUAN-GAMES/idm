@@ -1,6 +1,5 @@
 <script>
-  export let id = '';
-  export let css = 'text-md';
+  let { id = '', css = 'text-md' } = $props();
 </script>
 
 <span class="{css} material-symbols-outlined">{id}</span>

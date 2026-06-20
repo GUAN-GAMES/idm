@@ -1,28 +1,48 @@
 <script>
-  // @ts-nocheck
-
   import InputMultiBlock from '../components/inputs/InputMultiBlock.svelte';
   import InputText from '../components/inputs/InputText.svelte';
-  import InputSelect from '../components/inputs/InputSelect.svelte';
-  import { convertFileSrc } from '@tauri-apps/api/tauri';
+  import { getImageUrl } from '../util/tauri.js';
   import { getImageDescription } from '../util/images';
-  import IconButton from '../components/IconButton.svelte';
   import InputCheckbox from '../components/inputs/InputCheckbox.svelte';
-  export let activeImage;
-  export let dataset;
+  import { tick } from 'svelte';
 
-  let width = 0,
-    height = 0;
+  let {
+    activeImage = $bindable(),
+    dataset = $bindable()
+  } = $props();
+
+  let width = $state(0);
+  let height = $state(0);
+  let imageUrl = $state('');
+
+  // Create a derived value that triggers when activeImage changes
+  let imagePath = $derived(activeImage?.path);
+
+  // Use effect to watch for path changes and load image
+  $effect(() => {
+    // Access the derived value to create a dependency
+    if (imagePath) {
+      console.log('[ImageEditor] Loading image:', imagePath);
+      
+      (async () => {
+        await tick();
+        const url = await getImageUrl(imagePath);
+        console.log('[ImageEditor] Loaded image URL:', imagePath, url ? 'success' : 'failed');
+        imageUrl = url;
+      })();
+    }
+  });
+
 </script>
 
 <InputMultiBlock>
   <div class="container">
     <img
       class="relative"
-      src={convertFileSrc(activeImage.path)}
+      src={imageUrl}
       alt={activeImage.path}
       loading="lazy"
-      on:load={(e) => {
+      onload={(e) => {
         width = e.target.naturalWidth;
         height = e.target.naturalHeight;
       }} />
@@ -36,7 +56,7 @@
   <InputCheckbox
     label="Export"
     bind:value={activeImage.export}
-    on:change={(e) => {
+    onchange={() => {
       dataset.images = dataset.images;
     }} />
 
@@ -48,18 +68,18 @@
 
 <style>
   .container {
-    width: 100%; /* inherit the width from the parent */
-    padding-bottom: 100%; /* keep the aspect ratio 1:1 (square) */
-    position: relative; /* for the absolute positioning of the child image */
+    width: 100%;
+    padding-bottom: 100%;
+    position: relative;
     overflow: hidden;
   }
 
   .container img {
-    position: absolute; /* this allows us to fill the container */
+    position: absolute;
     top: 0;
     left: 0;
     width: 100%;
-    height: 100%; /* maintain aspect ratio */
+    height: 100%;
     object-fit: contain;
   }
 </style>

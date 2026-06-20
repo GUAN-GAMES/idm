@@ -4,31 +4,26 @@
   import InputMultiBlock from '../components/inputs/InputMultiBlock.svelte';
   import InputNumber from '../components/inputs/InputNumber.svelte';
   import InputText from '../components/inputs/InputText.svelte';
-  import InputTextarea from '../components/inputs/InputTextarea.svelte';
   import { getImageDescription } from '../util/images';
-  export let dataset = undefined;
 
-  let amount = 10;
-  let includeDisabled = false
-  let removeCommas = true
+  let { dataset = $bindable(undefined) } = $props();
 
-  let results = [];
+  let amount = $state(10);
+  let includeDisabled = $state(false);
+  let removeCommas = $state(true);
+  let results = $state([]);
+
   const sample = () => {
-    // copy dataset.images
     let remaining = dataset.images.filter((img) => img.export || includeDisabled);
 
-    results.length = 0;
+    results = [];
     for (let i = 0; i < amount; ++i) {
-      // if we're out of images, end
       if (remaining.length === 0) break;
-      // get a random image
       const img = remaining[Math.floor(Math.random() * remaining.length)];
-      // make description
       let description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
-      if(removeCommas)
+      if (removeCommas)
         description = description.replaceAll(",", "");
       results.push(description);
-      // remove it from the list, indexof
       remaining.splice(remaining.indexOf(img), 1);
     }
 
@@ -37,19 +32,16 @@
   sample();
 
   const generate = () => {
-    // make fake descriptions by sampling tags from groups
-    results.length = 0;
+    results = [];
     for (let i = 0; i < amount; ++i) {
-      // select a random tag from every group
       const tags = [];
       for (const group of dataset.tagGroups) {
         const tag = group.tags[Math.floor(Math.random() * group.tags.length)];
         tags.push(tag);
       }
-      // make fake image to pass into function
       const img = { tags, path: "", custom: ""};
       let description = dataset.samplePrefix + getImageDescription(dataset, img) + dataset.sampleSuffix;
-      if(removeCommas)
+      if (removeCommas)
         description = description.replaceAll(",", "");
       results.push(description);
     }

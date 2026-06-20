@@ -1,6 +1,4 @@
 <script>
-  // @ts-nocheck
-
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
   import InputMultiBlock from '../components/inputs/InputMultiBlock.svelte';
@@ -8,14 +6,16 @@
   import InputTextArray from '../components/inputs/InputTextArray.svelte';
   import InputTextarea from '../components/inputs/InputTextarea.svelte';
   import * as tagFun from '../util/tags';
-  import { tick } from 'svelte';
-  export let dataset;
-  export let activeImages = undefined;
-  let editGroup;
-  $: editTags = editGroup && tagFun.getGroupTagData(editGroup, dataset);
+
+  let {
+    dataset = $bindable(),
+    activeImages = $bindable(undefined)
+  } = $props();
+
+  let editGroup = $state(undefined);
+  let editTags = $derived(editGroup && tagFun.getGroupTagData(editGroup, dataset));
 
   const imgWithTagCount = (id) => {
-    // count how many images have the tag id
     return activeImages.filter((image) => image.tags.indexOf(id) >= 0).length;
   };
 
@@ -24,13 +24,10 @@
     let count = imgWithTagCount(tagId);
 
     if (count === 0) {
-      // if no images have the tag
       css += 'bg-zinc-700 text-zinc-400 border border-zinc-800';
     } else if (count === activeImages.length) {
-      // if all images have the tag
       css += 'bg-zinc-500 text-zinc-200 border border-zinc-200';
     } else {
-      // if some images have the tag
       css += 'bg-zinc-700 text-zinc-400 border border-zinc-300';
     }
 
@@ -38,7 +35,6 @@
   };
 
   const forceUpdate = (key, val) => {
-    // an ugly fix that makes the join string update globally
     if (editGroup[key] !== val) {
       editGroup[key] = val;
       dataset = dataset;
@@ -57,30 +53,30 @@
       label={'Join String'}
       placeholder={"' ' or ', ' etc."}
       bind:value={editGroup.join}
-      on:input={(e) => {
+      oninput={(e) => {
         forceUpdate('join', e.target.value);
       }} />
     <InputText
       label={'Prefix'}
       placeholder={"e.g. 'With a'"}
       bind:value={editGroup.prefix}
-      on:input={(e) => {
+      oninput={(e) => {
         forceUpdate('prefix', e.target.value);
       }} />
     <InputText
       label={'Suffix'}
       placeholder={"e.g. ' hilt.'"}
       bind:value={editGroup.suffix}
-      on:input={(e) => {
+      oninput={(e) => {
         forceUpdate('suffix', e.target.value);
       }} />
   </div>
 
   <InputTextArray
     label={'Tag List'}
-    bind:array={editTags}
+    array={editTags}
     elementBindKey={'name'}
-    createFun={(e) => {
+    createFun={() => {
       tagFun.createTag(editGroup, dataset);
       dataset = dataset;
     }}
@@ -88,7 +84,6 @@
       tagFun.removeTag(tag, dataset);
       dataset = dataset;
     }} />
-  <!-- <InputTextarea label={"Tag List"} bind:value={editGroup.tags} /> -->
   <div class="grid grid-cols-2 gap-2">
     <Button
       text={'Ok'}
@@ -106,7 +101,7 @@
       }} />
   </div>
 {:else}
-  {#each dataset.tagGroups as group, i}
+  {#each dataset.tagGroups as group}
     <InputMultiBlock dense={true}>
       <span class="text-xs font-bold text-zinc-300 block mb-1"
         >{group.name}
@@ -114,7 +109,7 @@
           <IconButton
             css={'text-sm'}
             id="edit"
-            on:click={(e) => {
+            onclick={() => {
               editGroup = group;
             }} />
         </span>
@@ -123,7 +118,7 @@
       {#each group.tags as tagId}
         <button
           class={resolveTagCss(tagId, activeImages)}
-          on:click={(e) => {
+          onclick={() => {
             if (imgWithTagCount(tagId) === 0) {
               activeImages.forEach((img) => tagFun.enableTagIdOnImage(img, tagId));
             } else {
@@ -142,7 +137,7 @@
       id="add"
       css="text-md"
       active={true}
-      on:click={(e) => {
+      onclick={() => {
         tagFun.createTagGroup(dataset);
         dataset = dataset;
       }} />

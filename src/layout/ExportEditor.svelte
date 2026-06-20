@@ -1,28 +1,24 @@
 <script>
   import InputMultiBlock from '../components/inputs/InputMultiBlock.svelte';
-  import InputTextarea from '../components/inputs/InputTextarea.svelte';
   import InputText from '../components/inputs/InputText.svelte';
-  import InputSelect from '../components/inputs/InputSelect.svelte';
   import Button from '../components/Button.svelte';
   import { getImageDescription, getImageExportPath } from '../util/images.js';
-  import IconButton from '../components/IconButton.svelte';
   import InputNumber from '../components/inputs/InputNumber.svelte';
   import { invoke } from '@tauri-apps/api/tauri';
   import { createDir, removeDir } from '@tauri-apps/api/fs';
   import InputCheckbox from '../components/inputs/InputCheckbox.svelte';
   import { getClearFolder } from '../util/dataset';
 
-  export let dataset = undefined;
+  let { dataset = $bindable(undefined) } = $props();
 
-  let exportStatus = 'Export';
-  let exportError = undefined;
-  $: clearFolder = dataset && getClearFolder(dataset);
+  let exportStatus = $state('Export');
+  let exportError = $state(undefined);
+  let clearFolder = $derived(dataset && getClearFolder(dataset));
 </script>
 
 <div class="overflow-y-auto">
   <InputMultiBlock>
     <p class="text-sm font-medium text-zinc-400">Export Images</p>
-    <!-- crop if desired -->
     <div>
       <InputCheckbox label="Center crop" bind:value={dataset.exportCrop} />
       {#if dataset.exportCrop}
@@ -33,7 +29,6 @@
       {/if}
     </div>
 
-    <!-- resize if desired -->
     <div>
       <InputCheckbox label="Resize" bind:value={dataset.exportResize} />
       {#if dataset.exportResize}
@@ -43,10 +38,8 @@
         </div>
       {/if}
     </div>
-    <!-- flatten alpha channel if desired -->
     <div>
       <InputCheckbox label="Flatten alpha and replace with RGB color" bind:value={dataset.exportFlattenAlpha} />
-      <!-- if flatten alpha, check if replace color -->
       {#if dataset.exportFlattenAlpha}
         <div class="grid grid-cols-3 gap-2 mt-2">
           <InputNumber min={0} max={255} label={''} bind:value={dataset.exportReplaceAlphaColor[0]} />
@@ -81,8 +74,6 @@
             exportError = undefined;
             exportStatus = `Exporting: Clearing old folders`;
 
-            // first, ensure that all images have proper paths
-            // this throws if any image fails, resulting in no export or deletion attempts
             filtered.forEach((img) => {
               getImageExportPath(dataset, img, filtered);
             });
@@ -90,19 +81,16 @@
             if (dataset.exportClear) {
               const clearPath = getClearFolder(dataset);
               try {
-                // remove the folder and all its contents
                 await removeDir(clearPath, { recursive: true });
               } catch (e) {
-                // this fails if the folder does not yet exist. we ignore that error
+                // folder may not exist yet
               }
             }
 
-            // create all the folders
             let createdFolders = new Set();
             exportStatus = `Exporting: Creating new folders`;
             await Promise.all(
               filtered.map(async (img, i) => {
-                // create folders - avoid double work if already made
                 const exportPath = getImageExportPath(dataset, img, filtered);
                 if (!createdFolders.has(exportPath)) {
                   createdFolders.add(exportPath);
@@ -110,8 +98,7 @@
                 }
               })
             );
- 
-            // array of tasks
+
             exportStatus = `Exporting: 0/${max}`;
             let tasks = filtered.map(async (img, i) => {
               const cropwidth = dataset.exportCrop ? dataset.exportCropWidth : 0;

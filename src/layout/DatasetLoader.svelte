@@ -6,11 +6,27 @@
   import { recentDatasets } from '../util/settings';
   import { setUnsavedIndicator, setFilename } from '../util/window'
   import * as dataset from '../util/dataset.js';
-  export let datasetPath;
-  export let activeDataset;
+
+  let {
+    datasetPath = $bindable(),
+    activeDataset = $bindable()
+  } = $props();
+
+  let loadError = $state(undefined);
 
   setUnsavedIndicator(false);
   setFilename("")
+
+  const loadDataset = async () => {
+    try {
+      loadError = undefined;
+      ({ dataset: activeDataset, path: datasetPath } = await dataset.load(datasetPath));
+    } catch (e) {
+      loadError = `Failed to load dataset: ${e.message}`;
+      // Remove from recent datasets if file doesn't exist
+      recentDatasets.update(d => d.filter((d) => d !== datasetPath));
+    }
+  };
 </script>
 
 <div class="flex h-screen">
@@ -21,15 +37,18 @@
         <Button
           text={'Load Dataset'}
           col={'sky'}
-          click={async () => {
-            ({ dataset: activeDataset, path: datasetPath } = await dataset.load(datasetPath));
-          }} />
+          click={loadDataset} />
         <Button
           text={'Create Dataset'}
           col={'indigo'}
           css={'mt-2'}
           click={async () => {
-            ({ dataset: activeDataset, path: datasetPath } = await dataset.create());
+            try {
+              loadError = undefined;
+              ({ dataset: activeDataset, path: datasetPath } = await dataset.create());
+            } catch (e) {
+              loadError = `Failed to create dataset: ${e.message}`;
+            }
           }} />
         <Button
         text={'Remove Dataset'}
@@ -37,7 +56,11 @@
         css={'mt-2'}
         click={async () => {
           recentDatasets.update(d => d.filter((d) => d !== datasetPath));
+          loadError = undefined;
         }} />
+        {#if loadError}
+          <p class="text-red-500 text-xs mt-2">{loadError}</p>
+        {/if}
       </InputWrap>
     </InputMultiBlock>
   </div>

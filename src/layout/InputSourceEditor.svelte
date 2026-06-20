@@ -8,9 +8,12 @@
   import InputWrap from '../components/inputs/InputWrap.svelte';
   import { open } from '@tauri-apps/api/dialog';
 
-  export let dataset;
-  export let path;
-  let selectedInputFolder;
+  let {
+    dataset = $bindable(),
+    path
+  } = $props();
+
+  let selectedInputFolder = $state(undefined);
 
   const addFolder = async () => {
     let selected = await open({
@@ -22,15 +25,15 @@
       selected = [selected];
     }
     dataset.inputFolders = [...dataset.inputFolders, ...selected];
-    imagesFun.rescanImageFolders(dataset);
+    await imagesFun.rescanImageFolders(dataset);
   };
 
-  const removeFolder = () => {
+  const removeFolder = async () => {
     dataset.inputFolders = dataset.inputFolders.filter((folder) => {
       return folder !== selectedInputFolder;
     });
     selectedInputFolder = undefined;
-    imagesFun.rescanImageFolders(dataset);
+    await imagesFun.rescanImageFolders(dataset);
   };
 </script>
 

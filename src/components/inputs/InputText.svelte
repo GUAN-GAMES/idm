@@ -2,16 +2,20 @@
   import { open } from '@tauri-apps/api/dialog';
   import InputWrap from './InputWrap.svelte';
   import IconButton from '../IconButton.svelte';
-  export let value;
-  export let label = undefined;
-  export let path = undefined;
-  export let placeholder = undefined;
+
+  let {
+    value = $bindable(),
+    label = undefined,
+    path = undefined,
+    placeholder = undefined,
+    oninput
+  } = $props();
 </script>
 
 <InputWrap {label}>
   <div class="grid gap-1" style="grid-template-columns: 1fr {path ? 'auto' : ''};">
     <input
-      on:input
+      oninput={oninput}
       spellcheck="false"
       autocomplete="off"
       {placeholder}
@@ -23,7 +27,7 @@
       <IconButton
         id={path === 'folder' ? 'folder_open' : 'file_open'}
         active={true}
-        on:click={async (e) => {
+        onclick={async () => {
           const result = await open({
             directory: true,
             multiple: false,

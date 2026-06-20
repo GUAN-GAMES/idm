@@ -13,23 +13,28 @@
   import * as datasetFun from '../util/dataset.js';
   import { setUnsavedIndicator, setFilename } from '../util/window';
   import DescriptionSampler from './DescriptionSampler.svelte';
-  export let datasetPath;
-  export let activeDataset;
-  let activeImages = [];
+
+  let {
+    datasetPath = $bindable(),
+    activeDataset = $bindable()
+  } = $props();
+
+  let activeImages = $state([]);
   let serializedDataset = JSON.stringify(activeDataset);
-  let hasChanges = false;
+  let hasChanges = $state(false);
 
-  $: {
-    hasChanges = hasChanges || serializedDataset !== JSON.stringify(activeDataset);
+  $effect(() => {
+    if (serializedDataset !== JSON.stringify(activeDataset)) {
+      hasChanges = true;
+    }
     setUnsavedIndicator(hasChanges);
-  }
+  });
 
-  $: {
+  $effect(() => {
     setFilename(activeDataset.name);
-  }
+  });
 
   const keyDown = (e) => {
-    // ctrl + s, only if down
     if (e.ctrlKey && e.key === 's') {
       e.preventDefault();
       datasetFun.save(datasetPath, activeDataset);
@@ -67,7 +72,7 @@
         {#if activeImages.length > 1}
           <ImageMultiEditor bind:dataset={activeDataset} bind:activeImages />
         {:else if activeImages.length === 1}
-          <ImageEditor bind:dataset={activeDataset} bind:activeImage={activeImages[0]} />
+          <ImageEditor bind:dataset={activeDataset} activeImage={activeImages[0]} />
         {:else}
           <span class="text-xs text-zinc-500 leading"
             >Select an image by clicking on it, or using arrow keys. Shift + Click to select and edit multiple images.</span>

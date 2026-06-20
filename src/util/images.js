@@ -36,22 +36,44 @@ export const rescanImageFolders = async (dataset) => {
 
   // scan all folders for images
   const folders = dataset.inputFolders
+  console.log(`[rescanImageFolders] Scanning ${folders.length} folder(s)...`)
+  
   for (let i = 0; i < folders.length; i++) {
     const folder = folders[i]
-    const files = await readDir(folder, { recursive: true })
-    // each returned file can have a children array which contains more files
-    // flatten files array
-    const flattened = flatten([], files)
-    for (let j = 0; j < flattened.length; j++) {
-      const file = flattened[j]
+    console.log(`[rescanImageFolders] Reading folder: ${folder}`)
+    try {
+      const files = await readDir(folder, { recursive: true })
+      // each returned file can have a children array which contains more files
+      // flatten files array
+      const flattened = flatten([], files)
+      console.log(`[rescanImageFolders] Found ${flattened.length} total entries (files + dirs)`)
+      
+      for (let j = 0; j < flattened.length; j++) {
+        const file = flattened[j]
+        
+        // Skip directories (they have children property)
+        if (file.children) {
+          console.log(`[rescanImageFolders] Skipping directory: ${file.name}`)
+          continue
+        }
 
-      // ensure only files with allowed filetypes are added
-      if (!isFileTypeAllowed(file.name)) continue
-      const img = addOrReturn(file.path, dataset)
-      // add to seen
-      seen.add(img)
+        // ensure only files with allowed filetypes are added
+        if (!isFileTypeAllowed(file.name)) {
+          console.log(`[rescanImageFolders] Skipping non-image file: ${file.name}`)
+          continue
+        }
+        
+        console.log(`[rescanImageFolders] Adding image: ${file.path}`)
+        const img = addOrReturn(file.path, dataset)
+        // add to seen
+        seen.add(img)
+      }
+    } catch (e) {
+      console.error(`[rescanImageFolders] Error reading folder ${folder}:`, e)
     }
   }
+
+  console.log(`[rescanImageFolders] Found ${seen.size} total images`)
 
   // remove all unseen images
   dataset.images = dataset.images.filter(i => seen.has(i))
@@ -139,7 +161,7 @@ export const getImageExportPath = (dataset, image, filtered) => {
   })
 
   // normalize path
-  result.replace('/', '\\')
+  result = result.replace('/', '\\')
 
   // if it doesnt end with a trailing slash, add one
   if (!result.endsWith('\\')) result += '\\'
